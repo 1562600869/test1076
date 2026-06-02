@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>咖啡馆点单与库存管理系统</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: #f5f5f5; color: #333; }
+header { background: linear-gradient(135deg, #6f4e37 0%, #8b5a2b 100%); color: #fff; padding: 16px 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+header h1 { font-size: 22px; font-weight: 600; }
+.container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+.tabs { display: flex; gap: 4px; margin-bottom: 20px; background: #fff; padding: 6px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+.tab { flex: 1; padding: 12px; text-align: center; border: none; background: transparent; font-size: 14px; font-weight: 500; cursor: pointer; border-radius: 8px; color: #666; transition: all 0.2s; }
+.tab.active { background: linear-gradient(135deg, #6f4e37 0%, #8b5a2b 100%); color: #fff; box-shadow: 0 2px 6px rgba(111, 78, 55, 0.4); }
+.tab:hover:not(.active) { background: #f0f0f0; }
+.panel { display: none; }
+.panel.active { display: block; }
+.card { background: #fff; border-radius: 12px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+.card h2 { font-size: 18px; font-weight: 600; margin-bottom: 16px; color: #333; display: flex; align-items: center; justify-content: space-between; }
+.card h2 .btn { font-size: 13px; padding: 6px 14px; }
+.btn { padding: 8px 16px; border: none; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.2s; }
+.btn-primary { background: linear-gradient(135deg, #6f4e37 0%, #8b5a2b 100%); color: #fff; }
+.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(111, 78, 55, 0.3); }
+.btn-secondary { background: #e8e8e8; color: #333; }
+.btn-secondary:hover { background: #d8d8d8; }
+.btn-danger { background: #e74c3c; color: #fff; }
+.btn-danger:hover { background: #c0392b; }
+.btn-success { background: #27ae60; color: #fff; }
+.btn-success:hover { background: #219a52; }
+.btn-sm { padding: 4px 10px; font-size: 12px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 12px; text-align: left; border-bottom: 1px solid #eee; }
+th { background: #fafafa; font-weight: 600; font-size: 13px; color: #666; }
+td { font-size: 14px; }
+tr:hover { background: #fafafa; }
+.tag { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: 500; }
+.tag-咖啡 { background: #d4a574; color: #5d4037; }
+.tag-茶饮 { background: #a5d6a7; color: #2e7d32; }
+.tag-果汁 { background: #ffcc80; color: #e65100; }
+.tag-冰沙 { background: #90caf9; color: #1565c0; }
+.tag-其他 { background: #ce93d8; color: #6a1b9a; }
+.status-active { background: #c8e6c9; color: #2e7d32; }
+.status-inactive { background: #ffccbc; color: #d84315; }
+.alert-row { background: #fff3e0 !important; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 16px; }
+.form-group { display: flex; flex-direction: column; }
+.form-group label { font-size: 13px; font-weight: 500; margin-bottom: 6px; color: #555; }
+.form-group input, .form-group select { padding: 10px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; font-family: inherit; transition: border-color 0.2s; }
+.form-group input:focus, .form-group select:focus { outline: none; border-color: #6f4e37; }
+.form-group input[type="checkbox"] { width: 18px; height: 18px; align-self: flex-start; margin-top: 8px; }
+.modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; }
+.modal.active { display: flex; }
+.modal-content { background: #fff; border-radius: 12px; padding: 24px; width: 90%; max-width: 600px; max-height: 85vh; overflow-y: auto; }
+.modal-content h3 { font-size: 18px; margin-bottom: 20px; }
+.modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+.order-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.drink-card { border: 2px solid #e0e0e0; border-radius: 10px; padding: 14px; cursor: pointer; transition: all 0.2s; background: #fff; }
+.drink-card:hover { border-color: #6f4e37; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+.drink-card.selected { border-color: #6f4e37; background: #faf6f3; }
+.drink-card.disabled { opacity: 0.5; cursor: not-allowed; }
+.drink-card .name { font-weight: 600; font-size: 15px; margin-bottom: 4px; }
+.drink-card .price { color: #6f4e37; font-weight: 600; font-size: 16px; margin-top: 8px; }
+.drink-card .ingredients { font-size: 12px; color: #999; margin-top: 6px; line-height: 1.4; }
+.order-list { background: #fafafa; border-radius: 10px; padding: 16px; min-height: 150px; }
+.order-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee; }
+.order-item:last-child { border-bottom: none; }
+.order-item-info { flex: 1; }
+.order-item-info .name { font-weight: 500; }
+.order-item-info .subtotal { color: #6f4e37; font-weight: 600; font-size: 15px; }
+.qty-control { display: flex; align-items: center; gap: 8px; }
+.qty-btn { width: 28px; height: 28px; border-radius: 50%; border: none; background: #e0e0e0; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.qty-btn:hover { background: #d0d0d0; }
+.qty-value { min-width: 30px; text-align: center; font-weight: 600; }
+.totals { text-align: right; padding: 16px 0; border-top: 2px solid #6f4e37; margin-top: 10px; }
+.totals .total { font-size: 20px; font-weight: 700; color: #6f4e37; }
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
+.stat-card { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3); }
+.stat-card .label { font-size: 13px; opacity: 0.9; margin-bottom: 8px; }
+.stat-card .value { font-size: 28px; font-weight: 700; }
+.stat-card.coffee { background: linear-gradient(135deg, #6f4e37 0%, #8b5a2b 100%); box-shadow: 0 4px 12px rgba(111, 78, 55, 0.3); }
+.stat-card.tea { background: linear-gradient(135deg, #2e7d32 0%, #43a047 100%); box-shadow: 0 4px 12px rgba(46, 125, 50, 0.3); }
+.stat-card.juice { background: linear-gradient(135deg, #ef6c00 0%, #ff9800 100%); box-shadow: 0 4px 12px rgba(239, 108, 0, 0.3); }
+.stat-card.smoothie { background: linear-gradient(135deg, #1565c0 0%, #1976d2 100%); box-shadow: 0 4px 12px rgba(21, 101, 192, 0.3); }
+.stat-card.other { background: linear-gradient(135deg, #6a1b9a 0%, #8e24aa 100%); box-shadow: 0 4px 12px rgba(106, 27, 154, 0.3); }
+.ingredient-list { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+.ingredient-item { display: flex; gap: 12px; align-items: center; padding: 8px; background: #fafafa; border-radius: 6px; }
+.ingredient-item select { flex: 1; padding: 6px; border: 1px solid #ddd; border-radius: 4px; }
+.ingredient-item input { width: 100px; padding: 6px; border: 1px solid #ddd; border-radius: 4px; }
+.remove-btn { background: #e74c3c; color: #fff; border: none; width: 26px; height: 26px; border-radius: 4px; cursor: pointer; font-size: 14px; }
+.empty { text-align: center; padding: 40px; color: #999; font-size: 14px; }
+.toast { position: fixed; top: 20px; right: 20px; padding: 14px 20px; border-radius: 8px; color: #fff; font-weight: 500; z-index: 2000; animation: slideIn 0.3s ease; }
+.toast.success { background: #27ae60; }
+.toast.error { background: #e74c3c; }
+.toast.warning { background: #f39c12; }
+@keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+.ingredient-tag { display: inline-block; padding: 2px 8px; background: #f0f0f0; border-radius: 10px; font-size: 11px; margin: 2px; }
+</style>
+</head>
+<body>
+<header>
+    <h1>☕ 咖啡馆点单与库存管理系统</h1>
+</header>
+<div class="container">
+    <div class="tabs">
+        <button class="tab active" data-tab="order">点单</button>
+        <button class="tab" data-tab="drinks">饮品菜单</button>
+        <button class="tab" data-tab="ingredients">原料管理</button>
+        <button class="tab" data-tab="alerts">库存预警</button>
+        <button class="tab" data-tab="stats">销售统计</button>
+        <button class="tab" data-tab="orders">订单记录</button>
+    </div>
+
+    <div id="panel-order" class="panel active">
+        <div class="card">
+            <h2>点单</h2>
+            <div class="order-grid" id="drinks-grid"></div>
+        </div>
+        <div class="card">
+            <h2>当前订单</h2>
+            <div class="order-list" id="order-list"></div>
+            <div class="totals" id="order-totals"></div>
+            <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                <button class="btn btn-secondary" onclick="clearOrder()">清空</button>
+                <button class="btn btn-primary" onclick="submitOrder()">确认下单</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="panel-drinks" class="panel">
+        <div class="card">
+            <h2>饮品菜单
+                <button class="btn btn-primary" onclick="openDrinkModal()">+ 新增饮品</button>
+            </h2>
+            <table id="drinks-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>名称</th>
+                        <th>类型</th>
+                        <th>售价</th>
+                        <th>状态</th>
+                        <th>原料配方</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="panel-ingredients" class="panel">
+        <div class="card">
+            <h2>原料管理
+                <button class="btn btn-primary" onclick="openIngredientModal()">+ 新增原料</button>
+            </h2>
+            <table id="ingredients-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>名称</th>
+                        <th>当前库存（克）</th>
+                        <th>预警阈值（克）</th>
+                        <th>状态</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="panel-alerts" class="panel">
+        <div class="card">
+            <h2>库存预警</h2>
+            <table id="alerts-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>名称</th>
+                        <th>当前库存（克）</th>
+                        <th>预警阈值（克）</th>
+                        <th>缺口（克）</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="panel-stats" class="panel">
+        <div class="card">
+            <h2>今日营业额</h2>
+            <div class="stats-grid">
+                <div class="stat-card coffee" id="today-revenue">
+                    <div class="label">今日营业额</div>
+                    <div class="value">¥0.00</div>
+                </div>
+                <div class="stat-card tea" id="today-count">
+                    <div class="label">今日订单量</div>
+                    <div class="value">0 杯</div>
+                </div>
+            </div>
+        </div>
+        <div class="card">
+            <h2>本月各类型销售统计</h2>
+            <div class="stats-grid" id="month-stats"></div>
+        </div>
+    </div>
+
+    <div id="panel-orders" class="panel">
+        <div class="card">
+            <h2>最近订单</h2>
+            <table id="orders-table">
+                <thead>
+                    <tr>
+                        <th>订单号</th>
+                        <th>时间</th>
+                        <th>饮品</th>
+                        <th>总价</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="modal" id="drink-modal">
+    <div class="modal-content">
+        <h3 id="drink-modal-title">新增饮品</h3>
+        <div class="form-grid">
+            <div class="form-group">
+                <label>饮品名称</label>
+                <input type="text" id="drink-name" placeholder="请输入饮品名称">
+            </div>
+            <div class="form-group">
+                <label>类型</label>
+                <select id="drink-type">
+                    <option value="咖啡">咖啡</option>
+                    <option value="茶饮">茶饮</option>
+                    <option value="果汁">果汁</option>
+                    <option value="冰沙">冰沙</option>
+                    <option value="其他">其他</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>售价（分）</label>
+                <input type="number" id="drink-price" min="0" placeholder="整数分，如2200表示22元">
+            </div>
+            <div class="form-group">
+                <label>上架销售</label>
+                <input type="checkbox" id="drink-active" checked>
+            </div>
+        </div>
+        <div style="margin: 12px 0 8px;">
+            <label style="font-size: 13px; font-weight: 500; color: #555;">原料配方</label>
+            <div class="ingredient-list" id="ingredients-editor"></div>
+            <button class="btn btn-secondary btn-sm" onclick="addIngredientRow()">+ 添加原料</button>
+        </div>
+        <div class="modal-actions">
+            <button class="btn btn-secondary" onclick="closeDrinkModal()">取消</button>
+            <button class="btn btn-primary" onclick="saveDrink()">保存</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal" id="ingredient-modal">
+    <div class="modal-content">
+        <h3 id="ingredient-modal-title">新增原料</h3>
+        <div class="form-grid">
+            <div class="form-group">
+                <label>原料名称</label>
+                <input type="text" id="ingredient-name" placeholder="请输入原料名称">
+            </div>
+            <div class="form-group">
+                <label>库存（克）</label>
+                <input type="number" id="ingredient-stock" min="0" placeholder="当前库存克数">
+            </div>
+            <div class="form-group">
+                <label>预警阈值（克）</label>
+                <input type="number" id="ingredient-threshold" min="0" placeholder="低于此数值会预警">
+            </div>
+        </div>
+        <div class="modal-actions">
+            <button class="btn btn-secondary" onclick="closeIngredientModal()">取消</button>
+            <button class="btn btn-primary" onclick="saveIngredient()">保存</button>
+        </div>
+    </div>
+</div>
+
+<script>
+const API = '/api';
+let drinks = [];
+let ingredients = [];
+let orderItems = {};
+let editingDrinkId = null;
+let editingIngredientId = null;
+
+function toast(message, type = 'success') {
+    const t = document.createElement('div');
+    t.className = `toast ${type}`;
+    t.textContent = message;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 3000);
+}
+
+function fmtPrice(fen) {
+    return '¥' + (fen / 100).toFixed(2);
+}
+
+async function loadData() {
+    const [drinksRes, ingsRes] = await Promise.all([
+        fetch(`${API}/drinks`),
+        fetch(`${API}/ingredients`)
+    ]);
+    drinks = await drinksRes.json();
+    ingredients = await ingsRes.json();
+    renderOrderGrid();
+    renderDrinksTable();
+    renderIngredientsTable();
+    loadAlerts();
+    loadStats();
+    loadOrders();
+}
+
+async function loadAlerts() {
+    const res = await fetch(`${API}/alerts`);
+    const data = await res.json();
+    const tbody = document.querySelector('#alerts-table tbody');
+    if (data.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="empty">✅ 所有原料库存充足，暂无预警</td></tr>';
+        return;
+    }
+    tbody.innerHTML = data.map(item => `
+        <tr class="alert-row">
+            <td>${item.id}</td>
+            <td><strong>${item.name}</strong></td>
+            <td style="color: #e74c3c;"><strong>${item.stock}</strong></td>
+            <td>${item.threshold}</td>
+            <td style="color: #e74c3c; font-weight: 600;">${item.shortage}</td>
+            <td>
+                <button class="btn btn-sm btn-primary" onclick="openIngredientModal(${item.id})">补货</button>
+            </td>
+        </tr>
+    `).join('');
+}
+
+async function loadStats() {
+    const [todayRes, monthRes] = await Promise.all([
+        fetch(`${API}/stats/today`),
+        fetch(`${API}/stats/month`)
+    ]);
+    const today = await todayRes.json();
+    const month = await monthRes.json();
+    document.querySelector('#today-revenue .value').textContent = fmtPrice(today.revenue);
+    document.querySelector('#today-count .value').textContent = today.count + ' 杯';
+    const typeClass = { '咖啡': 'coffee', '茶饮': 'tea', '果汁': 'juice', '冰沙': 'smoothie', '其他': 'other' };
+    const monthDiv = document.getElementById('month-stats');
+    if (month.length === 0) {
+        monthDiv.innerHTML = '<div class="stat-card"><div class="label">本月暂无销售数据</div><div class="value">-</div></div>';
+        return;
+    }
+    monthDiv.innerHTML = month.map(item => `
+        <div class="stat-card ${typeClass[item.drink_type] || ''}">
+            <div class="label">${item.drink_type}（${item.quantity}杯）</div>
+            <div class="value">${fmtPrice(item.revenue)}</div>
+        </div>
+    `).join('');
+}
+
+async function loadOrders() {
+    const res = await fetch(`${API}/orders`);
+    const data = await res.json();
+    const tbody = document.querySelector('#orders-table tbody');
+    if (data.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" class="empty">暂无订单</td></tr>';
+        return;
+    }
+    tbody.innerHTML = data.map(order => `
+        <tr>
+            <td>#${order.id}</td>
+            <td>${order.created_at}</td>
+            <td>${order.items.map(i => `${i.drink_name} ×${i.quantity}`).join(', ')}</td>
+            <td style="font-weight: 600;">${fmtPrice(order.total)}</td>
+        </tr>
+    `).join('');
+}
+
+async function loadDrinkIngredients(drinkId) {
+    const res = await fetch(`${API}/drinks/${drinkId}/ingredients`);
+    return await res.json();
+}
+
+function renderOrderGrid() {
+    const grid = document.getElementById('drinks-grid');
+    const activeDrinks = drinks.filter(d => d.active === 1);
+    grid.innerHTML = activeDrinks.map(async d => {
+        const ings = await loadDrinkIngredients(d.id);
+        const ingText = ings.length > 0 
+            ? ings.map(i => `${i.name} ${i.amount}g`).join(', ')
+            : '暂无配方';
+        const selected = orderItems[d.id] ? 'selected' : '';
+        return `
+            <div class="drink-card ${selected}" data-id="${d.id}" onclick="toggleDrink(${d.id})">
+                <div class="name">${d.name}</div>
+                <span class="tag tag-${d.type}">${d.type}</span>
+                <div class="price">${fmtPrice(d.price)}</div>
+                <div class="ingredients">${ingText}</div>
+            </div>
+        `;
+    }).join('');
+    Promise.all(activeDrinks.map(d => loadDrinkIngredients(d.id))).then(ingsList => {
+        const cards = grid.querySelectorAll('.drink-card');
+        cards.forEach((card, idx) => {
+            const d = activeDrinks[idx];
+            const ingText = ingsList[idx].length > 0
+                ? ingsList[idx].map(i => `${i.name} ${i.amount}g`).join(', ')
+                : '暂无配方';
+            card.querySelector('.ingredients').textContent = ingText;
+        });
+    });
+}
+
+function renderDrinksTable() {
+    const tbody = document.querySelector('#drinks-table tbody');
+    tbody.innerHTML = '';
+    drinks.forEach(async d => {
+        const ings = await loadDrinkIngredients(d.id);
+        const ingTags = ings.map(i => `<span class="ingredient-tag">${i.name} ${i.amount}g</span>`).join('');
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td>${d.id}</td>
+            <td><strong>${d.name}</strong></td>
+            <td><span class="tag tag-${d.type}">${d.type}</span></td>
+            <td>${fmtPrice(d.price)}</td>
+            <td><span class="tag ${d.active ? 'status-active' : 'status-inactive'}">${d.active ? '已上架' : '已下架'}</span></td>
+            <td>${ingTags}</td>
+            <td>
+                <button class="btn btn-sm btn-secondary" onclick="openDrinkModal(${d.id})">编辑</button>
+                <button class="btn btn-sm ${d.active ? 'btn-secondary' : 'btn-success'}" onclick="toggleDrinkActive(${d.id})">
+                    ${d.active ? '下架' : '上架'}
+                </button>
+                <button class="btn btn-sm btn-danger" onclick="deleteDrink(${d.id})">删除</button>
+            </td>
+        `;
+        tbody.appendChild(row);
+    });
+}
+
+function renderIngredientsTable() {
+    const tbody = document.querySelector('#ingredients-table tbody');
+    tbody.innerHTML = ingredients.map(i => {
+        const isLow = i.stock < i.threshold;
+        return `
+            <tr class="${isLow ? 'alert-row' : ''}">
+                <td>${i.id}</td>
+                <td><strong>${i.name}</strong></td>
+                <td style="${isLow ? 'color: #e74c3c; font-weight: 600;' : ''}">${i.stock}</td>
+                <td>${i.threshold}</td>
+                <td><span class="tag ${isLow ? 'status-inactive' : 'status-active'}">${isLow ? '库存不足' : '正常'}</span></td>
+                <td>
+                    <button class="btn btn-sm btn-secondary" onclick="openIngredientModal(${i.id})">编辑</button>
+                    <button class="btn btn-sm btn-danger" onclick="deleteIngredient(${i.id})">删除</button>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+function renderOrderList() {
+    const list = document.getElementById('order-list');
+    const totalsDiv = document.getElementById('order-totals');
+    const items = Object.entries(orderItems);
+    if (items.length === 0) {
+        list.innerHTML = '<div class="empty">请点击上方饮品添加到订单</div>';
+        totalsDiv.innerHTML = '';
+        return;
+    }
+    let total = 0;
+    let count = 0;
+    list.innerHTML = items.map(([id, qty]) => {
+        const drink = drinks.find(d => d.id == id);
+        if (!drink) return '';
+        const subtotal = drink.price * qty;
+        total += subtotal;
+        count += qty;
+        return `
+            <div class="order-item">
+                <div class="order-item-info">
+                    <div class="name">${drink.name} <span class="tag tag-${drink.type}">${drink.type}</span></div>
+                    <div style="font-size: 12px; color: #999;">${fmtPrice(drink.price)} × ${qty}</div>
+                    <div class="subtotal">${fmtPrice(subtotal)}</div>
+                </div>
+                <div class="qty-control">
+                    <button class="qty-btn" onclick="updateQty(${drink.id}, -1)">−</button>
+                    <span class="qty-value">${qty}</span>
+                    <button class="qty-btn" onclick="updateQty(${drink.id}, 1)">+</button>
+                </div>
+            </div>
+        `;
+    }).join('');
+    totalsDiv.innerHTML = `
+        <div style="margin-bottom: 8px;">共 ${count} 杯饮品</div>
+        <div class="total">合计: ${fmtPrice(total)}</div>
+    `;
+}
+
+function toggleDrink(id) {
+    const drink = drinks.find(d => d.id === id);
+    if (!drink || drink.active !== 1) return;
+    if (orderItems[id]) {
+        updateQty(id, 1);
+    } else {
+        orderItems[id] = 1;
+    }
+    renderOrderGrid();
+    renderOrderList();
+}
+
+function updateQty(id, delta) {
+    if (!orderItems[id]) orderItems[id] = 0;
+    orderItems[id] += delta;
+    if (orderItems[id] <= 0) delete orderItems[id];
+    renderOrderGrid();
+    renderOrderList();
+}
+
+function clearOrder() {
+    orderItems = {};
+    renderOrderGrid();
+    renderOrderList();
+}
+
+async function submitOrder() {
+    if (Object.keys(orderItems).length === 0) {
+        toast('请先选择饮品', 'warning');
+        return;
+    }
+    const items = Object.entries(orderItems).map(([drink_id, quantity]) => ({ drink_id: parseInt(drink_id), quantity }));
+    try {
+        const res = await fetch(`${API}/orders`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ items })
+        });
+        const data = await res.json();
+        if (res.status === 409) {
+            const msg = Object.entries(data.shortage).map(([name, shortage]) => `${name} 缺${shortage}g`).join('；');
+            toast('库存不足: ' + msg, 'error');
+            return;
+        }
+        if (!res.ok) throw new Error(data.error || '下单失败');
+        toast('下单成功！');
+        orderItems = {};
+        loadData();
+        renderOrderGrid();
+        renderOrderList();
+    } catch (e) {
+        toast(e.message, 'error');
+    }
+}
+
+async function toggleDrinkActive(id) {
+    const drink = drinks.find(d => d.id === id);
+    if (!drink) return;
+    try {
+        const res = await fetch(`${API}/drinks/${id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ active: !drink.active })
+        });
+        if (!res.ok) throw new Error('操作失败');
+        toast(drink.active ? '已下架' : '已上架');
+        loadData();
+    } catch (e) {
+        toast(e.message, 'error');
+    }
+}
+
+async function deleteDrink(id) {
+    if (!confirm('确定删除该饮品吗？')) return;
+    try {
+        const res = await fetch(`${API}/drinks/${id}`, { method: 'DELETE' });
+        if (!res.ok) throw new Error('删除失败');
+        toast('已删除');
+        loadData();
+    } catch (e) {
+        toast(e.message, 'error');
+    }
+}
+
+async function deleteIngredient(id) {
+    if (!confirm('确定删除该原料吗？关联的饮品配方也会被删除。')) return;
+    try {
+        const res = await fetch(`${API}/ingredients/${id}`, { method: 'DELETE' });
+        if (!res.ok) throw new Error('删除失败');
+        toast('已删除');
+        loadData();
+    } catch (e) {
+        toast(e.message, 'error');
+    }
+}
+
+async function openDrinkModal(id = null) {
+    editingDrinkId = id;
+    document.getElementById('drink-modal-title').textContent = id ? '编辑饮品' : '新增饮品';
+    const editor = document.getElementById('ingredients-editor');
+    editor.innerHTML = '';
+    if (id) {
+        const drink = drinks.find(d => d.id === id);
+        document.getElementById('drink-name').value = drink.name;
+        document.getElementById('drink-type').value = drink.type;
+        document.getElementById('drink-price').value = drink.price;
+        document.getElementById('drink-active').checked = !!drink.active;
+        const ings = await loadDrinkIngredients(id);
+        ings.forEach(ing => addIngredientRow(ing.ingredient_id, ing.amount));
+    } else {
+        document.getElementById('drink-name').value = '';
+        document.getElementById('drink-type').value = '咖啡';
+        document.getElementById('drink-price').value = '';
+        document.getElementById('drink-active').checked = true;
+        addIngredientRow();
+    }
+    document.getElementById('drink-modal').classList.add('active');
+}
+
+function closeDrinkModal() {
+    document.getElementById('drink-modal').classList.remove('active');
+    editingDrinkId = null;
+}
+
+function addIngredientRow(ingredientId = null, amount = '') {
+    const editor = document.getElementById('ingredients-editor');
+    const row = document.createElement('div');
+    row.className = 'ingredient-item';
+    const options = ingredients.map(i => `<option value="${i.id}" ${i.id === ingredientId ? 'selected' : ''}>${i.name} (库存: ${i.stock}g)</option>`).join('');
+    row.innerHTML = `
+        <select>${options}</select>
+        <input type="number" min="0" placeholder="用量（克）" value="${amount}">
+        <button class="remove-btn" onclick="this.parentNode.remove()">×</button>
+    `;
+    editor.appendChild(row);
+}
+
+async function saveDrink() {
+    const name = document.getElementById('drink-name').value.trim();
+    const type = document.getElementById('drink-type').value;
+    const price = parseInt(document.getElementById('drink-price').value);
+    const active = document.getElementById('drink-active').checked;
+    if (!name) return toast('请输入饮品名称', 'error');
+    if (isNaN(price) || price < 0) return toast('请输入有效的售价', 'error');
+    const editor = document.getElementById('ingredients-editor');
+    const rows = editor.querySelectorAll('.ingredient-item');
+    const ingMap = {};
+    for (const row of rows) {
+        const sel = row.querySelector('select');
+        const inp = row.querySelector('input');
+        const id = parseInt(sel.value);
+        const amt = parseInt(inp.value);
+        if (id && amt > 0) {
+            if (ingMap[id]) ingMap[id] += amt;
+            else ingMap[id] = amt;
+        }
+    }
+    const drinkIngredients = Object.entries(ingMap).map(([ingredient_id, amount]) => ({ ingredient_id: parseInt(ingredient_id), amount }));
+    const data = { name, type, price, active, ingredients: drinkIngredients };
+    try {
+        const url = editingDrinkId ? `${API}/drinks/${editingDrinkId}` : `${API}/drinks`;
+        const res = await fetch(url, {
+            method: editingDrinkId ? 'PUT' : 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+        if (!res.ok) throw new Error('保存失败');
+        toast(editingDrinkId ? '已更新' : '已创建');
+        closeDrinkModal();
+        loadData();
+    } catch (e) {
+        toast(e.message, 'error');
+    }
+}
+
+function openIngredientModal(id = null) {
+    editingIngredientId = id;
+    document.getElementById('ingredient-modal-title').textContent = id ? '编辑原料' : '新增原料';
+    if (id) {
+        const ing = ingredients.find(i => i.id === id);
+        document.getElementById('ingredient-name').value = ing.name;
+        document.getElementById('ingredient-stock').value = ing.stock;
+        document.getElementById('ingredient-threshold').value = ing.threshold;
+    } else {
+        document.getElementById('ingredient-name').value = '';
+        document.getElementById('ingredient-stock').value = '';
+        document.getElementById('ingredient-threshold').value = '';
+    }
+    document.getElementById('ingredient-modal').classList.add('active');
+}
+
+function closeIngredientModal() {
+    document.getElementById('ingredient-modal').classList.remove('active');
+    editingIngredientId = null;
+}
+
+async function saveIngredient() {
+    const name = document.getElementById('ingredient-name').value.trim();
+    const stock = parseInt(document.getElementById('ingredient-stock').value);
+    const threshold = parseInt(document.getElementById('ingredient-threshold').value);
+    if (!name) return toast('请输入原料名称', 'error');
+    if (isNaN(stock) || stock < 0) return toast('请输入有效的库存', 'error');
+    if (isNaN(threshold) || threshold < 0) return toast('请输入有效的阈值', 'error');
+    const data = { name, stock, threshold };
+    try {
+        const url = editingIngredientId ? `${API}/ingredients/${editingIngredientId}` : `${API}/ingredients`;
+        const res = await fetch(url, {
+            method: editingIngredientId ? 'PUT' : 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+        if (!res.ok) throw new Error('保存失败');
+        toast(editingIngredientId ? '已更新' : '已创建');
+        closeIngredientModal();
+        loadData();
+    } catch (e) {
+        toast(e.message, 'error');
+    }
+}
+
+document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById('panel-' + tab.dataset.tab).classList.add('active');
+    });
+});
+
+document.querySelectorAll('.modal').forEach(m => {
+    m.addEventListener('click', (e) => {
+        if (e.target === m) m.classList.remove('active');
+    });
+});
+
+loadData();
+setInterval(loadData, 30000);
+</script>
+</body>
+</html>
